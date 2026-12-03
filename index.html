@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tebak Kata & Istilah Kepri (Gantungan Tanjak) - PID</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Tone.js untuk Efek Suara -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #064e3b 0%, #0f172a 55%, #1e1b4b 100%);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    @keyframes popLetter {
+      0% { transform: scale(0.5) rotateY(90deg); opacity: 0; }
+      70% { transform: scale(1.12) rotateY(0deg); opacity: 1; }
+      100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+    }
+    .animate-letter {
+      animation: popLetter 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes shakeWrong {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shakeWrong 0.3s ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-100 overflow-x-hidden">
+
+  <!-- HEADER KONTROL PERMAINAN -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-amber-400/30 px-4 py-2.5 sticky top-0 z-30 shadow-lg">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Judul -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-600 text-slate-950 flex items-center justify-center shadow-md">
+          <i class="fa-solid fa-crown text-lg sm:text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-extrabold text-white leading-tight">
+            Tebak Kata Melayu <span class="text-amber-400">"Gantungan Tanjak"</span>
+          </h1>
+          <p class="text-xs text-slate-400 font-medium hidden sm:block">
+            Edisi Kosakata, Budaya, Kuliner & Sejarah Kepulauan Riau
+          </p>
+        </div>
+      </div>
+
+      <!-- Filter Kategori & Statistik -->
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="categorySelect" onchange="resetGameSession()" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 font-bold text-xs sm:text-sm cursor-pointer focus:outline-none">
+          <option value="semua">Kategori: Semua Tema Kepri (30 Kata)</option>
+          <option value="budaya">Kategori: Budaya & Sejarah Melayu</option>
+          <option value="kuliner">Kategori: Kuliner Khas Kepri</option>
+          <option value="geografi">Kategori: Pulau & Geografi Kepri</option>
+        </select>
+
+        <div class="px-3.5 py-2 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-bold text-xs sm:text-sm flex items-center gap-2">
+          <i class="fa-solid fa-trophy text-amber-400"></i>
+          <span>Terpecahkan: <strong id="solvedCountText" class="text-white">0</strong></span>
+        </div>
+
+        <button onclick="useHintLetter()" id="btnHint" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>Buka 1 Huruf</span>
+        </button>
+
+        <button onclick="nextWord()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+          <i class="fa-solid fa-forward-step"></i>
+          <span>Kata Berikutnya</span>
+        </button>
+
+        <button onclick="toggleFullScreen()" title="Mode Layar Penuh PID" class="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white transition cursor-pointer">
+          <i id="fullscreenIcon" class="fa-solid fa-expand text-sm"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ARENA UTAMA PERMAINAN TEBAK KATA -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col justify-between gap-4">
+
+    <!-- BARIS ATAS: INDIKATOR NYAWA TANJAK & PETUNJUK (CLUE) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-stretch">
+
+      <!-- Kiri: Indikator 7 Tanjak Emas (Nyawa Kesempatan) -->
+      <div class="lg:col-span-5 bg-slate-900/80 border-2 border-amber-500/30 rounded-3xl p-4 sm:p-5 flex flex-col justify-between shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+            <i class="fa-solid fa-shield-halved mr-1"></i> Kesempatan Tanjak Emas
+          </span>
+          <span id="livesCounterBadge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-extrabold text-xs">
+            Sisa: 7 / 7
+          </span>
+        </div>
+
+        <!-- 7 Ikon Tanjak / Mahkota Melayu -->
+        <div id="tanjakLivesContainer" class="flex items-center justify-center gap-2 sm:gap-3 my-2">
+          <!-- Dirender lewat JavaScript -->
+        </div>
+
+        <p class="text-[11px] sm:text-xs text-slate-400 text-center">
+          Setiap tebakan huruf yang salah mengurangi 1 Tanjak Emas.
+        </p>
+      </div>
+
+      <!-- Kanan: Kotak Petunjuk (Clue) -->
+      <div class="lg:col-span-7 bg-white text-slate-900 border-4 border-amber-400 rounded-3xl p-4 sm:p-6 flex flex-col justify-center shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span id="wordCategoryBadge" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-xs uppercase tracking-wider">
+            KATEGORI: BUDAYA KEPRI
+          </span>
+          <span id="wordLengthInfo" class="text-xs font-bold text-slate-500">
+            Terdiri dari 8 huruf
+          </span>
+        </div>
+
+        <p id="clueTextDisplay" class="font-display font-extrabold text-lg sm:text-2xl text-slate-900 leading-snug">
+          Memuat petunjuk soal...
+        </p>
+      </div>
+    </div>
+
+    <!-- BARIS TENGAH: KOTAK-KOTAK HURUF KATA RAHASIA -->
+    <div id="wordStageBox" class="bg-slate-900/85 border-2 border-slate-700/80 rounded-3xl p-5 sm:p-8 flex flex-col items-center justify-center shadow-2xl min-h-[150px] sm:min-h-[180px]">
+      <div id="wordSlotsContainer" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3.5">
+        <!-- Kotak huruf A-Z dirender lewat JavaScript -->
+      </div>
+    </div>
+
+    <!-- BARIS BAWAH: PAPAN KETIK SENTUH A - Z BESAR UNTUK PID -->
+    <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-3 sm:p-5 shadow-2xl">
+      <div class="text-center mb-2.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">
+          Sentuh Huruf di Layar PID atau Gunakan Keyboard
+        </span>
+      </div>
+      <div id="keyboardContainer" class="max-w-4xl mx-auto flex flex-col gap-2 sm:gap-2.5">
+        <!-- 3 Baris Keyboard QWERTY Besar dirender lewat JavaScript -->
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ================= MODAL HASIL RONDE (BERHASIL / KEHABISAN TANJAK) ================= -->
+  <div id="roundResultModal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white text-slate-900 rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center border-4 border-amber-400 shadow-2xl">
+      <div id="resultIconWrapper" class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-4xl shadow-inner">
+        <i class="fa-solid fa-circle-check"></i>
+      </div>
+
+      <span id="resultStatusBadge" class="px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs uppercase tracking-wider">
+        LUAR BIASA! TEBAKAN TEPAT
+      </span>
+
+      <h2 id="resultWordTitle" class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-wide mt-2 mb-2">
+        GONGGONG
+      </h2>
+
+      <p id="resultFactDesc" class="text-slate-600 font-medium text-sm sm:text-base mb-6 leading-relaxed bg-amber-50 p-4 rounded-2xl border border-amber-200">
+        Penjelasan fakta singkat muncul di sini...
+      </p>
+
+      <button onclick="nextWord()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 active:scale-95 text-white font-display font-extrabold text-base sm:text-lg shadow-md transition cursor-pointer flex items-center justify-center gap-2">
+        <span>Lanjut ke Kata Berikutnya</span>
+        <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= BANK 30 KOSAKATA KEPRI & LOGIKA PERMAINAN ================= -->
+  <script>
+    const kepriWordsBank = [
+      // BUDAYA & SEJARAH MELAYU
+      { cat: "budaya", catLabel: "Budaya & Sastra", word: "GURINDAM", clue: "Karya sastra nasihat 12 pasal terkenal yang ditulis oleh Raja Ali Haji di Pulau Penyengat.", fact: "Gurindam Dua Belas ditulis pada tahun 1847 oleh Raja Ali Haji dan dipahatkan pada dinding makam beliau di Pulau Penyengat." },
+      { cat: "budaya", catLabel: "Busana Adat", word: "TANJAK", clue: "Penutup kepala tradisional laki-laki Melayu yang dilipat dari kain songket berbentuk runcing ke atas.", fact: "Tanjak melambangkan kewibawaan dan kehormatan dalam budaya Melayu Kepulauan Riau." },
+      { cat: "budaya", catLabel: "Seni Tari", word: "ZAPIN", clue: "Tarian tradisional Melayu yang mengandalkan gerakan kaki lincah mengikuti irama gambus dan marwas.", fact: "Tari Zapin Penyengat merupakan warisan seni tari klasik Melayu yang berkembang pesat di lingkungan istana." },
+      { cat: "budaya", catLabel: "Seni Teater", word: "MAKYONG", clue: "Teater tradisional Melayu dari Kabupaten Bintan yang memadukan tarian, nyanyian, dan dialog tanpa naskah kaku.", fact: "Teater Makyong di Pulau Mantang Bintan telah diakui sebagai warisan budaya takbenda yang mendunia." },
+      { cat: "budaya", catLabel: "Alat Musik", word: "KOMPANG", clue: "Alat musik pukul tradisional Melayu berbentuk bundar seperti rebana yang dimainkan berkelompok.", fact: "Tabuhan kompang sering mengiringi arak-arakan pengantin dan penyambutan tamu kehormatan di Kepri." },
+      { cat: "budaya", catLabel: "Tradisi Ramadan", word: "LIKURAN", clue: "Tradisi menyalakan ribuan pelita lampu colok pada malam ke-27 Ramadan di Lingga dan Karimun.", fact: "Tradisi Pintu Gerbang Likuran (Lampu Colok) memeriahkan malam-malam terakhir bulan suci Ramadan." },
+      { cat: "budaya", catLabel: "Kerajinan Adat", word: "MANTO", clue: "Nama kain tudung penutup kepala perempuan khas Daik Lingga yang disulam dengan benang emas.", fact: "Kain Tudung Manto dibuat secara manual menggunakan teknik sulam kelingkam berbenang emas atau perak." },
+      { cat: "budaya", catLabel: "Seni Sastra", word: "PANTUN", clue: "Puisi lama Melayu bersajak a-b-a-b yang selalu dibacakan berbalas saat prosesi pernikahan adat.", fact: "Dua baris pertama pantun disebut sampiran yang terinspirasi dari alam, sedangkan dua baris akhir berisi pesan moral." },
+      { cat: "budaya", catLabel: "Permainan Rakyat", word: "CONGKAK", clue: "Permainan tradisional Melayu menggunakan papan kayu berlubang dan biji kerang atau biji saga.", fact: "Permainan congkak melatih ketelitian berhitung serta strategi bagi dua orang pemain." },
+      { cat: "budaya", catLabel: "Sejarah Kerajaan", word: "SULTAN", clue: "Gelar pemimpin tertinggi dalam pemerintahan Kerajaan Riau-Lingga pada masa lampau.", fact: "Kesultanan Riau-Lingga memiliki peran besar dalam menjaga kedaulatan maritim di perairan Selat Malaka." },
+
+      // KULINER KHAS KEPRI
+      { cat: "kuliner", catLabel: "Kuliner Laut", word: "GONGGONG", clue: "Siput laut rebus ikonik Kepulauan Riau yang dagingnya dicungkil tusuk gigi dan dicocol sambal.", fact: "Siput gonggong hanya hidup di perairan tertentu di sekitar Kepulauan Riau dan menjadi ikon kuliner Tanjungpinang." },
+      { cat: "kuliner", catLabel: "Kuliner Khas", word: "LAKSE", clue: "Hidangan mi sagu kenyal khas Kepulauan Riau yang disiram kuah santan ikan tongkol berbumbu kari.", fact: "Lakse biasanya disajikan dengan tambahan sambal belacan dan bawang goreng." },
+      { cat: "kuliner", catLabel: "Camilan Natuna", word: "KERNAS", clue: "Camilan pipih renyah khas Natuna yang terbuat dari campuran ikan tongkol dan butiran sagu kasar.", fact: "Kernas sering dijadikan oleh-oleh khas dari Kabupaten Natuna karena tahan lama dan gurih." },
+      { cat: "kuliner", catLabel: "Minuman Khas", word: "DOHOT", clue: "Nama buah kering yang direbus bersama lengkeng, kurma, dan gula batu menjadi minuman khas Pulau Penyengat.", fact: "Air Dohot dahulunya merupakan minuman sajian istimewa bagi para tamu kerajaan di Pulau Penyengat." },
+      { cat: "kuliner", catLabel: "Kuliner Anambas", word: "TAREMPA", clue: "Nama mi pedas manis terkenal asal Kabupaten Kepulauan Anambas dengan taburan suwiran ikan tongkol.", fact: "Mie Tarempa dimasak dengan teknik tumis setengah basah sehingga bumbunya meresap kuat." },
+      { cat: "kuliner", catLabel: "Kue Tradisional", word: "BANGKIT", clue: "Kue kering tradisional Melayu dari tepung sagu sangrai yang terasa renyah dan langsung lumer di mulut.", fact: "Disebut Kue Bangkit karena adonannya mengembang naik saat dipanggang di dalam oven." },
+      { cat: "kuliner", catLabel: "Pelengkap Masakan", word: "BELACAN", clue: "Sebutan masyarakat Melayu Kepulauan Riau untuk terasi udang yang diulek menjadi sambal.", fact: "Sambal belacan Kepri umumnya diberi perasan jeruk kasturi agar aromanya segar menggugah selera." },
+      { cat: "kuliner", catLabel: "Camilan Batam", word: "GENDANG", clue: "Luti ____ adalah roti goreng lonjong khas Kepri yang berisi abon ikan tongkol berbumbu rempah.", fact: "Luti gendang sangat populer sebagai teman minum teh obeng pada sore hari di Batam dan Tanjungpinang." },
+      { cat: "kuliner", catLabel: "Minuman Kedai", word: "OBENG", clue: "Teh ____ adalah istilah khas warga Batam dan Tanjungpinang untuk memesan es teh manis.", fact: "Istilah Teh Obeng berasal dari pelafalan dialek lokal untuk es teh manis di kedai kopi." },
+      { cat: "kuliner", catLabel: "Bahan Pangan", word: "SAGU", clue: "Tepung pati dari batang pohon rumbia yang menjadi bahan utama pembuatan lakse, kernas, dan lempeng.", fact: "Kabupaten Lingga merupakan salah satu sentra penghasil sagu tradisional terbaik di Kepulauan Riau." },
+
+      // PULAU & GEOGRAFI KEPRI
+      { cat: "geografi", catLabel: "Pulau Bersejarah", word: "PENYENGAT", clue: "Pulau kecil di seberang Tanjungpinang tempat berdirinya Masjid Raya Sultan Riau yang konon direkatkan putih telur.", fact: "Pulau Penyengat ditetapkan sebagai kawasan cagar budaya nasional karena kekayaan peninggalan Kesultanan Riau-Lingga." },
+      { cat: "geografi", catLabel: "Ikon Infrastruktur", word: "BARELANG", clue: "Rangkaian enam jembatan megah di Kota Batam yang menghubungkan Pulau Batam, Rempang, dan Galang.", fact: "Jembatan 1 Barelang bernama Jembatan Tengku Fisabilillah yang menjadi ikon kebanggaan Kota Batam." },
+      { cat: "geografi", catLabel: "Kabupaten Utara", word: "NATUNA", clue: "Kabupaten paling utara di Kepulauan Riau yang berbatasan langsung dengan Laut Natuna Utara dan memiliki Geopark Nasional.", fact: "Natuna memiliki gugusan batu granit purba berusia jutaan tahun di tepi pantai." },
+      { cat: "geografi", catLabel: "Wisata Bahari", word: "ANAMBAS", clue: "Kabupaten kepulauan di Kepri yang terkenal dengan keindahan laguna jernih Pulau Bawah dan Air Terjun Temurun.", fact: "Kepulauan Anambas pernah dinobatkan sebagai salah satu gugusan pulau tropis terindah di Asia." },
+      { cat: "geografi", catLabel: "Bunda Tanah Melayu", word: "LINGGA", clue: "Kabupaten di Kepulauan Riau yang dijuluki Bunda Tanah Melayu dan memiliki gunung tertinggi Gunung Daik.", fact: "Daik Lingga pernah menjadi pusat pemerintahan Kesultanan Riau-Lingga sebelum berpindah ke Pulau Penyengat." },
+      { cat: "geografi", catLabel: "Wisata Pantai", word: "TRIKORA", clue: "Nama pantai berpasir putih halus dengan deretan batu granit besar di pesisir timur Pulau Bintan.", fact: "Pantai Trikora terbagi menjadi empat kawasan pantai (Trikora 1 hingga 4) yang ramai dikunjungi wisatawan." },
+      { cat: "geografi", catLabel: "Transportasi Laut", word: "POMPONG", clue: "Sebutan khas warga Tanjungpinang untuk perahu kayu bermotor yang digunakan menyeberang antarpulau jarak dekat.", fact: "Setiap penumpang pompong wajib mengenakan jaket pelampung demi keselamatan pelayaran." },
+      { cat: "geografi", catLabel: "Ekosistem Pesisir", word: "MANGROVE", clue: "Hutan bakau berakar tunjang di pesisir Bintan dan Batam yang mencegah abrasi serta menjadi habitat kunang-kunang.", fact: "Akar pohon mangrove mampu meredam gelombang pasang dan menjadi tempat berkembang biak kepiting bakau." },
+      { cat: "geografi", catLabel: "Alat Tangkap", word: "KELONG", clue: "Rumah jaring bertiang kayu di tengah laut Pulau Bintan yang digunakan nelayan untuk menangkap ikan bilis.", fact: "Pada malam hari, lampu di atas kelong dinyalakan untuk menarik perhatian gerombolan ikan bilis." },
+      { cat: "geografi", catLabel: "Wilayah Barat", word: "KARIMUN", clue: "Kabupaten di pintu masuk selatan Selat Malaka yang terkenal sebagai penghasil batu granit dan kawasan pelabuhan transit.", fact: "Ibu kota Kabupaten Karimun berada di Tanjung Balai Karimun yang berhadapan langsung dengan Singapura dan Malaysia." }
+    ];
+
+    const MAX_LIVES = 7;
+    const keyboardRows = [
+      ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+      ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+      ["Z", "X", "C", "V", "B", "N", "M"]
+    ];
+
+    // STATE PERMAINAN
+    let wordQueue = [];
+    let currentItem = null;
+    let guessedLetters = new Set();
+    let remainingLives = MAX_LIVES;
+    let solvedCount = 0;
+    let roundFinished = false;
+    let hintUsedThisRound = false;
+
+    // Audio Tone.js
+    let synth = null;
+    function playSound(type) {
+      try {
+        if (Tone.context.state !== 'running') Tone.start();
+        if (!synth) synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        const now = Tone.now();
+        if (type === 'hit') {
+          synth.triggerAttackRelease(["E5", "G5"], "16n", now);
+        } else if (type === 'miss') {
+          synth.triggerAttackRelease(["E3", "D3"], "8n", now);
+        } else if (type === 'win') {
+          synth.triggerAttackRelease("C5", "16n", now);
+          synth.triggerAttackRelease("E5", "16n", now + 0.1);
+          synth.triggerAttackRelease(["G5", "C6"], "4n", now + 0.2);
+        } else if (type === 'lose') {
+          synth.triggerAttackRelease("G3", "8n", now);
+          synth.triggerAttackRelease("F3", "8n", now + 0.15);
+          synth.triggerAttackRelease("E3", "4n", now + 0.3);
+        }
+      } catch (e) {}
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resetGameSession();
+      setupPhysicalKeyboard();
+    });
+
+    function resetGameSession() {
+      const cat = document.getElementById('categorySelect').value;
+      const filtered = cat === 'semua'
+        ? kepriWordsBank
+        : kepriWordsBank.filter(item => item.cat === cat);
+
+      wordQueue = shuffleArray(filtered);
+      solvedCount = 0;
+      document.getElementById('solvedCountText').textContent = solvedCount;
+      nextWord();
+    }
+
+    function nextWord() {
+      document.getElementById('roundResultModal').classList.add('hidden');
+      document.getElementById('roundResultModal').classList.remove('flex');
+
+      if (wordQueue.length === 0) {
+        const cat = document.getElementById('categorySelect').value;
+        const filtered = cat === 'semua'
+          ? kepriWordsBank
+          : kepriWordsBank.filter(item => item.cat === cat);
+        wordQueue = shuffleArray(filtered);
+      }
+
+      currentItem = wordQueue.pop();
+      guessedLetters = new Set();
+      remainingLives = MAX_LIVES;
+      roundFinished = false;
+      hintUsedThisRound = false;
+
+      const hintBtn = document.getElementById('btnHint');
+      hintBtn.disabled = false;
+      hintBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+      document.getElementById('wordCategoryBadge').textContent = `KATEGORI: ${currentItem.catLabel}`;
+      document.getElementById('wordLengthInfo').textContent = `Terdiri dari ${currentItem.word.length} huruf`;
+      document.getElementById('clueTextDisplay').textContent = `"${currentItem.clue}"`;
+
+      renderTanjakLives();
+      renderWordSlots();
+      renderKeyboard();
+    }
+
+    function renderTanjakLives() {
+      document.getElementById('livesCounterBadge').textContent = `Sisa: ${remainingLives} / ${MAX_LIVES}`;
+      const container = document.getElementById('tanjakLivesContainer');
+
+      container.innerHTML = Array.from({ length: MAX_LIVES }, (_, idx) => {
+        const active = idx < remainingLives;
+        return `
+          <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center transition-all duration-300 ${
+            active
+              ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-md scale-100'
+              : 'bg-slate-800 text-slate-600 scale-90 opacity-40'
+          }">
+            <i class="fa-solid fa-crown text-base sm:text-xl"></i>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderWordSlots(newlyRevealedChar = null) {
+      const container = document.getElementById('wordSlotsContainer');
+      const letters = currentItem.word.split('');
+
+      container.innerHTML = letters.map(char => {
+        const isRevealed = guessedLetters.has(char) || roundFinished;
+        const isJustOpened = char === newlyRevealedChar;
+        return `
+          <div class="w-11 h-14 sm:w-16 sm:h-20 rounded-2xl border-b-4 flex items-center justify-center font-display font-extrabold text-2xl sm:text-4xl shadow-md transition-all ${
+            isRevealed
+              ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-700 ' + (isJustOpened ? 'animate-letter' : '')
+              : 'bg-slate-800 text-transparent border-slate-600'
+          }">
+            ${isRevealed ? char : '_'}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderKeyboard() {
+      const container = document.getElementById('keyboardContainer');
+      const targetWord = currentItem.word;
+
+      container.innerHTML = keyboardRows.map(row => `
+        <div class="flex justify-center gap-1.5 sm:gap-2">
+          ${row.map(letter => {
+            const isGuessed = guessedLetters.has(letter);
+            const isInWord = targetWord.includes(letter);
+
+            let btnStyle = "bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border-slate-600 cursor-pointer";
+            if (isGuessed && isInWord) {
+              btnStyle = "bg-emerald-600 text-white border-emerald-400 opacity-90 cursor-default";
+            } else if (isGuessed && !isInWord) {
+              btnStyle = "bg-rose-950/70 text-rose-500/60 border-rose-900/50 line-through cursor-default";
+            }
+
+            return `
+              <button onclick="guessLetter('${letter}')" ${isGuessed || roundFinished ? 'disabled' : ''}
+                class="w-9 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl border-b-4 font-display font-extrabold text-base sm:text-2xl flex items-center justify-center shadow-sm transition ${btnStyle}">
+                ${letter}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `).join('');
+    }
+
+    function guessLetter(letter) {
+      if (roundFinished || guessedLetters.has(letter)) return;
+
+      guessedLetters.add(letter);
+      const isHit = currentItem.word.includes(letter);
+
+      if (isHit) {
+        playSound('hit');
+        renderWordSlots(letter);
+        renderKeyboard();
+        checkWinCondition();
+      } else {
+        playSound('miss');
+        remainingLives = Math.max(0, remainingLives - 1);
+        renderTanjakLives();
+        renderKeyboard();
+
+        const stage = document.getElementById('wordStageBox');
+        stage.classList.remove('animate-shake');
+        void stage.offsetWidth;
+        stage.classList.add('animate-shake');
+
+        if (remainingLives === 0) {
+          finishRound(false);
+        }
+      }
+    }
+
+    function useHintLetter() {
+      if (roundFinished || hintUsedThisRound) return;
+
+      const unrevealed = currentItem.word.split('').filter(ch => !guessedLetters.has(ch));
+      if (unrevealed.length === 0) return;
+
+      const randomChar = unrevealed[Math.floor(Math.random() * unrevealed.length)];
+      hintUsedThisRound = true;
+
+      const hintBtn = document.getElementById('btnHint');
+      hintBtn.disabled = true;
+      hintBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+      guessLetter(randomChar);
+    }
+
+    function checkWinCondition() {
+      const allLettersRevealed = currentItem.word.split('').every(ch => guessedLetters.has(ch));
+      if (allLettersRevealed) {
+        finishRound(true);
+      }
+    }
+
+    function finishRound(isWin) {
+      roundFinished = true;
+      renderWordSlots();
+      renderKeyboard();
+
+      if (isWin) {
+        playSound('win');
+        solvedCount++;
+        document.getElementById('solvedCountText').textContent = solvedCount;
+      } else {
+        playSound('lose');
+      }
+
+      setTimeout(() => {
+        const iconBox = document.getElementById('resultIconWrapper');
+        const badge = document.getElementById('resultStatusBadge');
+
+        if (isWin) {
+          iconBox.className = "w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-4xl shadow-inner";
+          iconBox.innerHTML = `<i class="fa-solid fa-trophy"></i>`;
+          badge.className = "px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs uppercase tracking-wider";
+          badge.textContent = "HEBAT! KATA BERHASIL DITEBAK";
+        } else {
+          iconBox.className = "w-20 h-20 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-4xl shadow-inner";
+          iconBox.innerHTML = `<i class="fa-solid fa-book-open"></i>`;
+          badge.className = "px-3.5 py-1 rounded-full bg-rose-100 text-rose-800 font-extrabold text-xs uppercase tracking-wider";
+          badge.textContent = "TANJAK HABIS — INI JAWABANNYA";
+        }
+
+        document.getElementById('resultWordTitle').textContent = currentItem.word;
+        document.getElementById('resultFactDesc').textContent = currentItem.fact;
+
+        const modal = document.getElementById('roundResultModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }, 450);
+    }
+
+    function setupPhysicalKeyboard() {
+      document.addEventListener('keydown', (e) => {
+        const key = e.key.toUpperCase();
+        if (/^[A-Z]$/.test(key) && !roundFinished) {
+          guessLetter(key);
+        } else if (e.key === 'Enter' && roundFinished) {
+          nextWord();
+        }
+      });
+    }
+
+    function toggleFullScreen() {
+      const icon = document.getElementById('fullscreenIcon');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        icon.className = 'fa-solid fa-compress text-sm';
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+          icon.className = 'fa-solid fa-expand text-sm';
+        }
+      }
+    }
+  </script>
+</body>
+</html>
